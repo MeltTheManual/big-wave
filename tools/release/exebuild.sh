@@ -1,0 +1,1 @@
+cd /e/Godot/Projects/BigWave; python tools/run.py --timeout=600 godot --headless --export-release Windows build/trial/BigWave.exe 2>&1 | grep -i "error\|run.py" | head; cp build/trial/* /e/Godot/Tools/build/surf/exetest/

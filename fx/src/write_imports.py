@@ -1,0 +1,6 @@
+"""Writes the Godot import settings of the textures: BC7 on the graphics card, mipmaps, linear data; sheet.png becomes a 2D array of 4 x 3 layers."""
+import os
+T = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tex')
+for n in ('finger_p', 'finger_n', 'clump_p', 'clump_n', 'mist_p', 'mist_n'):
+    open(f'{T}/{n}.png.import', 'w').write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[deps]\n\nsource_file="res://fx/tex/%s.png"\n\n[params]\n\ncompress/mode=2\ncompress/high_quality=true\ncompress/lossy_quality=0.7\ncompress/hdr_compression=1\ncompress/normal_map=2\ncompress/channel_pack=0\nmipmaps/generate=true\nmipmaps/limit=-1\nroughness/mode=1\nprocess/fix_alpha_border=false\nprocess/premult_alpha=false\nprocess/normal_map_invert_y=false\nprocess/hdr_as_srgb=false\nprocess/size_limit=0\ndetect_3d/compress_to=0\n' % n)
+open(f'{T}/sheet.png.import', 'w').write('[remap]\n\nimporter="2d_array_texture"\ntype="CompressedTexture2DArray"\n\n[deps]\n\nsource_file="res://fx/tex/sheet.png"\n\n[params]\n\ncompress/mode=2\ncompress/high_quality=true\ncompress/lossy_quality=0.7\ncompress/hdr_compression=1\ncompress/channel_pack=0\nmipmaps/generate=true\nmipmaps/limit=-1\nslices/horizontal=4\nslices/vertical=3\n')

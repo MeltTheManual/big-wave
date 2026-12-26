@@ -1,0 +1,5 @@
+GUARD guard triangles 12052
+GUARD guard_far triangles 2933
+GUARD way (1.501049, -0.437063, 1.013834) hit 2.33333333333333
+END 0
+DONE

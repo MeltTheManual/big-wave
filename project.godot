@@ -1,0 +1,104 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="Big Wave"
+config/description="A big wave surf game."
+config/version="1.0.0"
+run/main_scene="res://main/main.tscn"
+config/use_custom_user_dir.template=true
+config/custom_user_dir_name.template="BigWaveGame"
+config/features=PackedStringArray("4.8", "Forward Plus")
+boot_splash/bg_color=Color(0.02, 0.08, 0.13, 1)
+boot_splash/show_image=false
+
+[audio]
+
+driver/mix_rate=48000
+
+[autoload]
+
+Sim="*res://core/sim.gd"
+Shot="*res://core/shot.gd"
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/mode=0
+window/stretch/mode="disabled"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=60
+
+[rendering]
+
+rendering_device/driver.windows="d3d12"
+anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/screen_space_aa=2
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+environment/defaults/default_clear_color=Color(0.02, 0.08, 0.13, 1)
+textures/default_filters/anisotropic_filtering_level=4
+
+[shader_globals]
+
+g_waves={
+"type": "sampler2D",
+"value": ""
+}
+g_table0={
+"type": "sampler2D",
+"value": ""
+}
+g_table1={
+"type": "sampler2D",
+"value": ""
+}
+g_quiet={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+g_time={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+g_rider={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+g_hull={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+g_hull2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+g_sun_dir={
+"type": "vec4",
+"value": Vector4(-0.55, 0.42, -0.72, 0)
+}
+g_sun_color={
+"type": "vec4",
+"value": Vector4(1, 0.9, 0.75, 1)
+}
+g_sea_disp={
+"type": "sampler2DArray",
+"value": ""
+}
+g_sea_slope={
+"type": "sampler2DArray",
+"value": ""
+}
+g_ripple={
+"type": "sampler2D",
+"value": ""
+}
+g_ripple_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

@@ -1,0 +1,41 @@
+// Light, sparks, smoke, teal drops and rings of the fight. The CPU writes one record per event; every quad works out its own flight from it.
+// Help = water and glass, teal to white. Hurt = metal, orange to red. Colours are premultiplied, so a thing can glow and also cover the bright sky behind it.
+shader_type spatial;
+render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#include "res://fx/shaders/spray.gdshaderinc"
+uniform sampler2D rec : filter_nearest, repeat_disable;   // RECS x 5: place, time | velocity, life | carried velocity, spread | kind, share, size, seed | normal, strength
+uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
+uniform sampler2D mist_p : filter_linear_mipmap, repeat_disable;
+uniform sampler2D mist_n : filter_linear_mipmap, repeat_disable;
+uniform float lines = 0.0;      // dash: lines of water that pass the camera
+const int RECS=96, PER=28;
+varying vec2 v_q; varying flat vec4 v_a; varying flat vec4 v_b; varying vec3 v_w;   // a: kind, age share, strength, seed.  b: free
+void quad(vec3 p,vec3 cam,vec3 along,float hl,float hw,vec2 q,out vec3 P){ vec3 D=normalize(p-cam),r=along-D*dot(along,D); vec3 X=length(r)>1e-3?normalize(r):normalize(cross(D,vec3(0.0,1.0,0.0))),Y=cross(D,X); P=p+X*(q.x*hl)+Y*(q.y*hw); }
+void vertex(){ vec2 q=vec2(VERTEX.x,VERTEX.y*2.0-1.0); VERTEX=vec3(0.0,-5000.0,0.0); v_q=q; v_a=vec4(-1.0,0.0,0.0,0.0); v_b=vec4(0.0); v_w=vec3(0.0); vec3 cam=CAMERA_POSITION_WORLD,P=VERTEX;
+	if(INSTANCE_ID>=RECS*PER){ // drops that stand in the air: the camera flies past them
+		if(lines>0.01){ vec3 h=hash32(vec2(float(INSTANCE_ID)*1.31,7.7)),L=vec3(22.0,11.0,22.0),p=cam+mod(h*L-cam,L)-L*0.5; vec3 dv=(VIEW_MATRIX*vec4(p,1.0)).xyz; float al=smoothstep(-2.2,-5.0,dv.z)*smoothstep(1.3,3.2,length(dv.xy*vec2(0.75,1.0)))*lines*(1.0-smoothstep(8.0,11.0,length(p-cam)));
+			if(al>0.01){ float hs=hash11(h.x*91.0+3.0); float lw=0.006+0.014*hs*hs; quad(p,cam,cam_vel,min(0.02+length(cam_vel)*0.006,lw*9.0),lw,q,P); v_a=vec4(9.0,0.0,al,hs); } } }
+	else { int R=INSTANCE_ID/PER,j=INSTANCE_ID-R*PER; vec4 r0=texelFetch(rec,ivec2(R,0),0),r1=texelFetch(rec,ivec2(R,1),0); float a=fx_time-r0.w;
+		if(a>=0.0&&a<r1.w){ vec4 r2=texelFetch(rec,ivec2(R,2),0),r3=texelFetch(rec,ivec2(R,3),0),r4=texelFetch(rec,ivec2(R,4),0); float fj=float(j),kind=r3.x,size=r3.z,px; vec3 h=hash32(vec2(r3.w*97.0+fj*3.7,fj*11.3+r3.w*13.0)),g=hash32(vec2(fj*7.1+r3.w*41.0,r3.w*77.0)); vec3 rd=normalize(h*2.0-1.0+1e-3);
+			if(fj<r3.y*float(PER)+0.5){
+				if(kind<0.5||(kind>3.5&&kind<4.5)){ // 0 hot sparks, 4 drops of clear teal water
+					bool hot=kind<0.5; float life=r1.w*(0.35+0.65*g.x),t=a/life; if(t<1.0){ vec3 v0=r2.xyz+r1.xyz*(0.25+0.95*g.y)+rd*(r2.w*(0.3+0.9*g.z)); float k=hot?1.5:0.8,gr=hot?7.5:9.5; vec3 p=r0.xyz+fly(v0,a,k,gr,vec3(0.0)),v=flyVel(v0,a,k,gr,vec3(0.0))-cam_vel*0.85; float d=length(p-cam); px=2.0*d/(abs(PROJECTION_MATRIX[1][1])*VIEWPORT_SIZE.y); float w=hot?max(0.014*size,px*0.8):max(size*(0.010+0.034*g.z*g.z*g.z),px*0.9);
+						quad(p,cam,v,w+min(length(v)*(hot?0.020:0.004),hot?1.2:0.12),w,q,P); v_a=vec4(kind,t,r4.w*(0.5+0.5*h.z),h.x); } }
+				else if(kind<1.5){ if(j==0){ float t=a/r1.w; quad(r0.xyz+r2.xyz*a,cam,vec3(0.0),size*(0.55+0.6*sqrt(t)),size*(0.55+0.6*sqrt(t)),q,P); vec3 pc=r0.xyz+r2.xyz*a; P=lightPull(P,pc,cam,size); v_b.w=length(pc-cam); v_a=vec4(1.0,t,r4.w*lightOpen(pc,cam),r3.w); v_b.x=r2.w; } }   // flash. b.x: 0 teal, 1 orange
+				else if(kind<2.5){ if(j==0){ float t=a/r1.w,s=size*(0.15+0.95*(1.0-pow(1.0-t,2.6))); vec3 p=r0.xyz+r2.xyz*a; if(length(r4.xyz)>0.5){ vec3 n=normalize(r4.xyz),X=normalize(cross(n,abs(n.y)>0.9?vec3(1.0,0.0,0.0):vec3(0.0,1.0,0.0))); P=p+(X*q.x+cross(n,X)*q.y)*s; } else quad(p,cam,vec3(0.0),s,s,q,P); P=lightPull(P,p,cam,s); v_b.w=length(p-cam); v_a=vec4(2.0,t,r4.w*lightOpen(p,cam),r3.w); v_b.x=r2.w; } }
+				else if(kind<3.5){ if(j<5){ float born=(fj+0.5)/5.0*r4.x,ag=a-born,life=r1.w*(0.7+0.3*g.x),t=ag/life; if(ag>0.0&&t<1.0){ vec3 v0=r1.xyz+rd*r2.w; vec3 p=r0.xyz+r2.xyz*born+rd*size*0.22+fly(v0,ag,1.3,-5.2,vec3(0.5,0.0,-1.6)); float s=size*(0.45+2.1*(1.0-exp(-ag*1.5))); p.y+=max(min(s*0.75,2.2)+0.7-seaGap(p),0.0)*smoothstep(0.0,0.55,ag); /* hot smoke rises: it never lies on the water */ float an=h.x*6.28+(g.z-0.5)*ag*1.4; vec2 qr=vec2(q.x*cos(an)-q.y*sin(an),q.x*sin(an)+q.y*cos(an)); vec3 D=normalize(p-cam); vec3 X=normalize(cross(D,vec3(0.0,1.0,0.0))),Y=cross(X,D); P=p+(X*qr.x+Y*qr.y)*s; float d=length(p-cam); v_a=vec4(3.0,t,r4.w*smoothstep(1.5,6.0,d),floor(h.y*16.0)); v_b=vec4(ag,waveSun(p),s,dot(g_sun_dir.xyz,X*cos(an)+Y*sin(an))); } } }
+				else { float life=r1.w*(0.7+0.3*g.x),t=clamp(a/life,0.0,1.0); vec3 p=r0.xyz+r2.xyz*a+rd*size*(0.6+0.8*g.y)*pow(1.0-t,1.7),v=-rd*size*2.0; quad(p,cam,v*(1.0-t),0.03+0.16*(1.0-t),0.022,q,P); v_a=vec4(4.0,t*0.4,r4.w*smoothstep(0.0,0.2,t)*(1.0-smoothstep(0.9,1.0,t)),0.95); }   // 5 small lights come together
+			} } }
+	v_w=P; VERTEX=P; }
+void fragment(){ float k=v_a.x,t=v_a.y,r=length(v_q),z=PROJECTION_MATRIX[3][2]/(textureLod(depth_tex,SCREEN_UV,0.0).r+PROJECTION_MATRIX[2][2]); vec3 c=vec3(0.0); float al=0.0; float day=0.35+0.65*clamp(dot(sky_low,vec3(0.4)),0.0,1.0);
+	if(k<-0.5) discard;
+	if(k<0.5){ float b=exp(-3.0*v_q.y*v_q.y)*(1.0-v_q.x*v_q.x)*smoothstep(-1.1,0.7,v_q.x); vec3 hot=mix(mix(vec3(9.0,6.0,2.6),vec3(7.0,1.9,0.22),smoothstep(0.0,0.35,t)),vec3(1.7,0.16,0.03),smoothstep(0.35,1.0,t)); c=hot*b*v_a.z*(0.7+0.6*hash11(v_a.w*31.0+floor(fx_time*40.0))); al=b*0.75*v_a.z; c*=smoothstep(1.0,0.85,t); al*=smoothstep(1.0,0.85,t); }
+	else if(k<1.5){ float soft=1.0,q=(1.0-t)*(1.0-t); float an=atan(v_q.y,v_q.x),ray=0.75+0.45*gnoise(vec2(an*2.6+v_a.w*30.0,2.0))+0.30*gnoise(vec2(an*7.0,v_a.w*9.0)); float g=exp(-r*r*6.0/(ray*ray+0.05)),core=exp(-r*r*(v_b.x>0.5?46.0:75.0)); vec3 tint=mix(vec3(0.16,1.05,0.95),vec3(1.5,0.42,0.05),v_b.x),hot=mix(vec3(5.0,7.0,6.8),vec3(10.0,5.5,1.8),v_b.x); g*=smoothstep(1.0,0.45,r); c=(tint*g*1.15+hot*core)*q*v_a.z*soft; al=clamp(g*0.42+core,0.0,0.9)*q*min(v_a.z,1.0)*soft; }
+	else if(k<2.5){ float w=mix(0.10,0.035,t),d=(r-0.90)/w,rag=0.75+0.5*gnoise(vec2(atan(v_q.y,v_q.x)*5.0+v_a.w*20.0,t*3.0)); float g=exp(-d*d)*rag+0.05*smoothstep(0.45,0.88,r)*step(r,0.90),q=(1.0-t)*(1.0-t*0.5); vec3 tint=mix(vec3(0.35,1.9,1.75),vec3(3.2,0.8,0.10),v_b.x); g*=smoothstep(1.0,0.96,r); c=(tint*g+vec3(1.6)*exp(-d*d*5.0))*q*v_a.z*mix(0.6,1.0,day); al=clamp(g*0.55,0.0,0.8)*q*min(v_a.z,1.0); }
+	else if(k<3.5){ float soft=clamp((z+VERTEX.z)/(0.4*v_b.z+0.1),0.0,1.0); float s=min(t*3.0,2.99),s0=floor(s),vr=v_a.w; vec2 uv=clamp(v_q*0.5+0.5,0.012,0.988),a0=(uv+vec2(s0+4.0*mod(vr,2.0),floor(vr*0.5)))/8.0,dx=vec2(0.125,0.0); vec4 P=mix(textureLod(mist_p,a0,2.2),textureLod(mist_p,a0+dx,2.2),s-s0),N=mix(textureLod(mist_n,a0,2.2),textureLod(mist_n,a0+dx,2.2),s-s0);
+		float tau=(0.10*exp(-r*r*2.2)+(P.a*P.a+N.a*N.a)*0.75)*3.6*v_a.z*soft*smoothstep(0.0,0.08,t)*(1.0-smoothstep(0.35,1.0,t))*smoothstep(1.0,0.45,r); al=1.0-exp(-tau); float li=v_b.w>0.0?P.r:N.r; const vec3 LUM=vec3(0.30,0.52,0.18); float lum=dot(sun_light,LUM)*(0.05+0.62*li*li)*v_b.y+dot(mix(sky_low,sky_up,0.5),LUM)*0.75; /* soot is grey-black in every light. Coloured by a red evening it looked like blood */ c=lum*mix(vec3(0.080,0.086,0.092),vec3(0.27,0.29,0.31),smoothstep(0.05,0.9,t))*al;
+		{ float f=max(dot(normalize(v_w-CAMERA_POSITION_WORLD),g_sun_dir.xyz),0.0),thin=al*(1.0-al)*(1.0-al); c+=mix(vec3(dot(sun_light,LUM)),sun_light,0.45)*vec3(1.0,0.90,0.72)*(0.06+0.5*f*f*f)*smoothstep(0.35,0.9,li)*thin*v_b.y*smoothstep(0.05,0.4,t); } c+=vec3(2.6,0.95,0.16)*exp(-v_b.x*13.0-r*r*7.0)*al*0.30; al*=keyhole(v_w,CAMERA_POSITION_WORLD); c*=keyhole(v_w,CAMERA_POSITION_WORLD); }
+	else if(k<4.5){ float b=smoothstep(1.0,0.55,r),hl=exp(-18.0*dot(v_q-vec2(0.1,0.35),v_q-vec2(0.1,0.35))),rim=smoothstep(0.35,0.9,r); float f=(1.0-smoothstep(0.6,1.0,t))*v_a.z; vec3 body=mix(vec3(0.75,1.9,1.8),vec3(0.10,0.72,0.66),rim)*day*1.5+vec3(0.03,0.40,0.38)*exp(-t*3.0); al=b*f*0.92; c=(body+vec3(5.0)*hl*day)*b*f; }
+	else { float b=exp(-3.0*v_q.y*v_q.y)*smoothstep(1.0,0.2,abs(v_q.x)); al=b*v_a.z*0.6; c=(sun_light*0.45+sky_low*0.55+vec3(0.0,0.10,0.10))*al; }
+	if(k>0.5&&k<2.5){ float mf=manFree(v_w,CAMERA_POSITION_WORLD,v_b.w); c*=mf; al*=mf; }
+	if(max(al,c.g+c.r)<0.004) discard; ALBEDO=c; ALPHA=al; }

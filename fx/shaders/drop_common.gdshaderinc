@@ -1,0 +1,13 @@
+// One flying drop, blurred along its path like in a photo with 1/200 s. Far away: a thin streak that gets paler and never thinner than about one pixel.
+// Near the camera: clear water that shows the scene upside down (bright below, dark above) with one small highlight.
+varying vec2 v_q; varying flat vec4 v_d; varying vec3 v_w; varying flat vec4 v_px;   // v_d: alpha, length/width, sun, glint.  v_px: size in pixels, up direction in the quad, clearness
+/* radius in m: most drops cover 1 to 3 pixels, a few are larger. h = random number of the drop. A drop far away stands for a small group of drops */
+float dropSize(float h,float dist,float hview,float projy){ float px=2.0*dist/(projy*hview),h2=h*h,h8=h2*h2*h2*h2; return max(0.0014+0.0050*h8,px*(0.42+0.55*h2+1.3*h8*h8)); }
+vec3 dropQuad(vec3 p,vec3 v,vec3 cam,float hview,float projy,float size,float seed,float al,vec2 q,out vec2 o_q,out vec4 o_d,out vec3 o_w,out vec4 o_px){
+	vec3 D=p-cam; float dist=length(D); D/=dist; float px=2.0*dist/(projy*hview); vec3 r=v-cam_vel*0.8; r-=D*dot(r,D); float sp=length(r); vec3 X=sp>0.05?r/sp:normalize(cross(D,vec3(0.0,1.0,0.0))), Y=cross(D,X);
+	float spx=size/px,big=smoothstep(0.9,2.2,spx); float hw=max(size,0.62*px), l0=size+sp*0.0025, hl=clamp(l0,hw,max(14.0*px,size*9.0)); float cover=(size/hw)*(size/max(hl,size)); cover=mix(clamp(cover*3.2,0.0,1.0),pow(cover,0.8),big);
+	o_q=vec2(q.x,q.y*2.0-1.0); o_d=vec4(al*cover*smoothstep(0.45,1.5,dist)*(1.0-0.8*smoothstep(8.0,22.0,spx)),hl/hw,waveSun(p),pow(hash11(seed*91.7+floor(fx_time*26.0+seed*50.0)),5.0)); o_px=vec4(spx,X.y,Y.y,big); o_w=p; return p+X*(o_q.x*hl)+Y*(o_q.y*hw); }
+void dropColor(vec3 cam,out vec3 c,out float a){ float L=v_d.y; vec2 e=vec2(max(abs(v_q.x)*L-(L-1.0),0.0),v_q.y); float r=dot(v_q,v_q),rc=dot(e,e); a=v_d.x*mix(exp(-3.2*r)*smoothstep(1.0,0.75,r),smoothstep(1.0,0.55,rc)*(1.0-smoothstep(0.35,1.0,abs(v_q.x))*smoothstep(1.2,3.0,L)),v_px.w); if(a<0.006) discard;
+	vec3 V=normalize(v_w-cam); float f=max(dot(V,g_sun_dir.xyz),0.0); vec3 far=sprayColor(0.75,0.7,0.6,0.25,V,v_d.z)+sun_light*(v_d.z*v_d.w*(0.5+3.0*f*f*f));
+	float h=dot(v_q,normalize(v_px.yz+1e-4)); vec3 near=mix(sky_low*1.25,mix(vec3(0.03,0.13,0.15),sky_up,0.5),smoothstep(-0.45,0.35,h)); near=max(near,(sun_light*0.52+sky_low*0.5)*smoothstep(-0.40,0.0,V.y)); float hl=smoothstep(0.22,0.0,abs(v_q.y+0.38))*smoothstep(0.75,0.1,abs(v_q.x)); near+=sun_light*(hl*(0.35+1.6*f*f)*v_d.z);
+	float thin=mix(0.16,0.60,smoothstep(0.30,0.95,rc)); c=mix(far,near,v_px.w); a*=mix(1.0,min(thin+0.5*hl,1.0),v_px.w); if(glow_n>0.0) c+=nightGlow(0.35+0.65*v_d.w)*0.55; a=min(a,1.0)*keyhole(v_w,cam); }

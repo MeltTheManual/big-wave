@@ -1,0 +1,8 @@
+[configuration]
+entry_symbol = "surfcore_init"
+compatibility_minimum = "4.8"
+reloadable = false
+
+[libraries]
+windows.debug.x86_64 = "res://core/bin/surfcore.windows.x86_64.dll"
+windows.release.x86_64 = "res://core/bin/surfcore.windows.x86_64.dll"

@@ -1,0 +1,66 @@
+"""MOODS: one sky photograph (Poly Haven, CC0) with a colour grade -> the textures of a mood, same layout as sky_bake2.py
+ python mood_bake.py sunset [small]
+ ../tex/<mood>_clouds.png 8192 x 2048 (whole sky from 64 degrees down, alpha = 1, thin at the top), ../tex/<mood>_clear.hdr 1024 x 512 (the soft sky: haze, top, below the horizon),
+ ../tex/<mood>_mirror.hdr 1024 x 512 for the ocean (upper half; lower half = mirrored), ../data/moods.json light of the sky from six sides. `noon` makes only the mirror picture."""
+import cv2, os, sys, json, numpy as np; cv2.setNumThreads(2)
+H = os.path.dirname(os.path.abspath(__file__)); O = H + '/../tex'; LUM = np.array([.2126, .7152, .0722], np.float32); CMAX = 6.; W, HH = 1024, 512; NW, NH = 8192, 2048
+ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); C3 = lambda *a: np.array(a, np.float32); SUN0 = np.array([-0.550738, 0.420564, -0.720967]); SU = np.arctan2(SUN0[0], -SUN0[2]) / (2 * np.pi) + .5
+def lerp_e(e, keys):   # colour as a function of the height over the horizon
+    x = [k[0] for k in keys]; return np.stack([np.interp(e, x, [k[1][i] for k in keys]) for i in range(3)], -1).astype(np.float32)
+# file, turn of the photograph (degrees), colour of the clear sky low to high on the side of the sun and away from it, cloud in shade / in light, exposure, contrast
+MOODS = {
+ 'sunset': dict(file='kloppenheim_06_puresky', sun=[(0, (1.15, .36, .05)), (4, (1.10, .32, .05)), (10, (.90, .23, .065)), (20, (.58, .150, .095)), (35, (.32, .105, .135)), (64, (.13, .065, .15)), (90, (.085, .05, .135))],
+                far=[(0, (.42, .145, .20)), (5, (.44, .14, .20)), (14, (.30, .105, .19)), (30, (.17, .08, .19)), (64, (.08, .055, .155)), (90, (.065, .05, .14))], dark=(.20, .050, .085), lit=(1.25, .30, .062), gain=.92, gamma=1.12, mix=.95, clean=3.2, mirror=(.15, .17, .50)),
+ # moonlight: the sun of the photograph becomes the moon. The sky between the clouds stays open for the stars
+ 'night': dict(file='table_mountain_1_puresky', sun=[(0, (.062, .104, .170)), (5, (.052, .092, .160)), (14, (.038, .074, .145)), (30, (.022, .049, .110)), (64, (.011, .027, .070)), (90, (.009, .022, .058))],
+                far=[(0, (.040, .072, .125)), (6, (.032, .062, .115)), (20, (.018, .040, .086)), (64, (.009, .022, .058)), (90, (.008, .019, .052))], dark=(.016, .028, .056), lit=(.120, .168, .240), gain=1., gamma=1.15, mix=1., clean=2.2, glow=(.075, .105, .145), edge=(1.55, 1.50), stars=True, cmax=1.08, lim=.9, blue=(.98, 1.22), core=3., clip=1.5, soft=.9),
+ 'dawn': dict(file='belfast_sunset_puresky', sel=5.5, sun=[(0, (1.18, .52, .13)), (4, (1.12, .46, .15)), (10, (.92, .34, .24)), (20, (.64, .26, .32)), (36, (.32, .20, .38)), (64, (.155, .165, .36)), (90, (.11, .14, .32))],
+              far=[(0, (.33, .24, .38)), (4, (.42, .26, .38)), (11, (.56, .29, .39)), (22, (.36, .25, .42)), (40, (.18, .19, .39)), (90, (.10, .14, .32))], dark=(.24, .145, .27), lit=(1.12, .42, .33), gain=.88, gamma=1.3, clip=2.2, soft=.45, mix=1., clean=3., glow=(1., .55, .26), mirror=(.24, .24, .34)),
+ 'sunrise': dict(file='wasteland_clouds_puresky', sel=8., sun=[(0, (1.30, .66, .19)), (4, (1.18, .60, .20)), (10, (.86, .52, .30)), (20, (.46, .43, .50)), (36, (.17, .31, .64)), (64, (.075, .19, .55)), (90, (.055, .15, .48))],
+              far=[(0, (.56, .42, .48)), (5, (.50, .42, .54)), (14, (.27, .38, .64)), (32, (.115, .26, .62)), (64, (.06, .17, .52)), (90, (.05, .14, .46))], dark=(.25, .20, .32), lit=(1.30, .62, .24), gain=.74, gamma=1.55, blue=(.84, 1.12), clip=3., soft=.6, mix=1., clean=3., glow=(1., .66, .32), mirror=(.15, .21, .32)),
+}
+def sunang(u, e, se):   # u 0..1, e degrees
+    a = (u - SU) * 2 * np.pi; r = np.radians(e); s = np.radians(se); return np.degrees(np.arccos(np.clip(np.sin(r) * np.sin(s) + np.cos(r) * np.cos(s) * np.cos(a), -1, 1))).astype(np.float32)
+def wrapblur(x, sx, sy, pad): t = np.concatenate([x[:, -pad:], x, x[:, :pad]], 1); return cv2.GaussianBlur(t, (0, 0), sx, sigmaY=sy)[:, pad:-pad]
+def panorama_of(clear, clouds_rgba):   # what the game shows, without the disc: 1024 x 512, rows from the zenith to the nadir
+    el = 90 - (np.arange(HH) + .5) / HH * 180; r = (64 - el) / 65 * clouds_rgba.shape[0] - .5; X = np.tile(((np.arange(W) + .5) / W * clouds_rgba.shape[1] - .5).astype(np.float32), (HH, 1)); q = cv2.remap(clouds_rgba, X, np.repeat(r[:, None], W, 1).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); a = q[..., 3:] * ((r > -1) & (r < clouds_rgba.shape[0]))[:, None, None] * ss(-.01, .12, (r + .5) / clouds_rgba.shape[0])[:, None, None]
+    return clear * (1 - a) + q[..., :3] * a if clouds_rgba.dtype == np.float32 else None
+def mirror_of(m, c, ang):   # the sea keeps its own cool colour: far from the sun it mirrors a cooler, darker sky, only the path of the sun is as bright
+    if c == (1, 1, 1): return m
+    k = np.exp(-(ang / 8.) ** 1.3)[..., None]; cool = m * .30 + (m @ LUM)[..., None] * np.array(c, np.float32); return m * k + cool * (1 - k)
+def finish(name, pano, sel, mirror=(1, 1, 1)):
+    m = pano.copy(); el = 90 - (np.arange(HH) + .5) / HH * 180; ang = sunang((np.arange(W) + .5) / W, el[:, None], sel); ring = np.median(m[(ang > 6) & (ang < 8)], 0); l = (m @ LUM)[..., None]; cap = 1.7 * max(ring @ LUM, .02); m *= np.where((ang < 9)[..., None] & (l > cap), cap / np.maximum(l, 1e-5), 1)
+    m[HH // 2:] = m[:HH // 2][::-1]; cv2.imwrite(f'{O}/{name}_mirror.hdr', mirror_of(m, mirror, ang)[..., ::-1].astype(np.float32))      # a sea at sunset is darker than its sky, only the path of the sun is as bright
+    d = np.stack(np.broadcast_arrays(np.cos(np.radians(el))[:, None] * np.sin(((np.arange(W) + .5) / W - .5) * 2 * np.pi), np.sin(np.radians(el))[:, None], -np.cos(np.radians(el))[:, None] * np.cos(((np.arange(W) + .5) / W - .5) * 2 * np.pi)), -1); w = np.cos(np.radians(el))[:, None] * (np.pi / HH) * (2 * np.pi / W) / np.pi; up = d[..., 1] > 0; A = []
+    for k in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)): A.append(((np.clip(d @ np.array(k, float), 0, None) * w * up)[..., None] * m).sum((0, 1)))
+    for i in range(6):
+        if i != 2: A[i] = A[i] + A[2] * np.array([.05, .12, .15]) * (1. if i == 3 else .5)       # as in ocean/sky_probe.gd
+    f = H + '/../data/moods.json'; J = json.load(open(f)) if os.path.exists(f) else {}; low = m[(el > 0) & (el < 8)].mean((0, 1)); J[name] = dict(amb=[[round(float(v), 4) for v in a] for a in A], low=[round(float(v), 4) for v in low], sun_el=round(float(sel), 2)); json.dump(J, open(f, 'w'), indent=0); print(name, 'light from above', A[2].round(3), 'horizon', low.round(3), 'sun height %.1f' % sel)
+tm = lambda x: (np.clip(x * 1.25 / (1 + x * 1.25) * 1.25, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[..., ::-1]
+def noon():
+    c = cv2.imread(O + '/sky_clear.hdr', -1)[..., ::-1].astype(np.float32); q = cv2.imread(O + '/sky_clouds.png', -1); q = cv2.resize(q, (2048, 512), interpolation=cv2.INTER_AREA).astype(np.float32)[..., [2, 1, 0, 3]] / 255; q[..., :3] = q[..., :3] ** 2 * CMAX; el = 90 - (np.arange(HH) + .5) / HH * 180
+    r = ((64 - el) / 65 * 512 - .5); X = np.tile(((np.arange(W) + .5) * 2 - .5).astype(np.float32), (HH, 1)); p = cv2.remap(q, X, np.repeat(r[:, None], W, 1).astype(np.float32), cv2.INTER_LINEAR); p = p * ss(-.01, .12, (r + .5) / 512)[:, None, None]; finish('noon', c * (1 - p[..., 3:]) + p[..., :3], 24.87)
+def bake(name):
+    M = MOODS[name]; a = cv2.imread(f"{H}/dl/{M['file']}_8k.hdr", -1); h, w, _ = a.shape; s = cv2.resize(a, (W, HH), interpolation=cv2.INTER_AREA)[..., ::-1].astype(np.float32); i = np.unravel_index(cv2.GaussianBlur(s @ LUM, (0, 0), 2).argmax(), (HH, W)); sel = M.get('sel', 90 - (i[0] + .5) / HH * 180); turn = int(round((SU - (i[1] + .5) / W) * w)) + int(M.get('turn', 0) / 360 * w)
+    med = np.median(s[:240] @ LUM); s = np.roll(s, turn * W // w, 1) / med * .30; lb = np.maximum(wrapblur(np.minimum(s @ LUM, M.get('clip', 1e9)).astype(np.float32), 60, 14, 200), .02)      # clip: the burnt sun of a photograph must not lift the mean around it
+    # thickness of the clouds: how much cloud lies around a place (2 degrees). Against the moon thick cloud is dark and only its edge is silver
+    thick_ = wrapblur((1 - ss(*M.get('blue', (1.02, 1.55)), s[..., 2] / np.maximum(s[..., 0], 1e-5))).astype(np.float32), 9, 6, 60) if 'edge' in M else None
+    def grade(p, u, e, cover=False):   # p scene light, u 0..1 per column, e degrees per row
+        l = np.maximum(p @ LUM, 1e-5); x = (u * W - .5).astype(np.float32); y = ((90 - e) / 180 * HH - .5).astype(np.float32); base = cv2.remap(lb, np.tile(x, (len(e), 1)), np.repeat(y[:, None], len(u), 1), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); ang = sunang(u, e[:, None], sel); side = (np.cos((u - SU) * 2 * np.pi) * .5 + .5)[None, :, None] ** 1.5
+        sky = lerp_e(e, M['far'])[:, None] * (1 - side) + lerp_e(e, M['sun'])[:, None] * side; rel = l / base; blue = ss(*M.get('blue', (1.02, 1.55)), p[..., 2] / np.maximum(p[..., 0], 1e-5))[..., None] * ss(.62, .95, rel)[..., None]; lit = ss(.62, 1.35, rel)[..., None]
+        near = (.45 + .55 * side) ; cl = C3(*M['dark']) * (1 - lit) * (.55 + .75 * near) + C3(*M['lit']) * lit * (.38 + .75 * near); hz = np.exp(-np.maximum(e, 0) / 4.)[:, None, None] * .75; cl = cl * (1 - hz) + sky * hz; c = (cl * (1 - blue) + sky * blue); det = np.clip(rel, .25, 3.2) ** (M['gamma'] - blue[..., 0] * .35) ; det = det * (1 + M['soft']) / (1 + M['soft'] * det) if 'soft' in M else det; det = det * np.clip(M['edge'][0] - M['edge'][1] * cv2.remap(thick_, np.tile(x, (len(e), 1)), np.repeat(y[:, None], len(u), 1), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE), .16, 1.3) ** (1 - blue[..., 0]) if thick_ is not None else det; out = c * det[..., None]      # soft: bright parts come to a limit slowly, as on film
+        out = out * M['mix'] + (1 - M['mix']) * p * .6; g = np.exp(-ang / 5.)[..., None] * 1.5 + np.exp(-ang / 16.)[..., None] * .42; out = out + g * C3(*M.get('glow', (1., .40, .075))) * np.clip(rel, .2, 2.0)[..., None] * (.35 + .65 * lit); kc = np.exp(-(ang / M['core']) ** 2)[..., None] if 'core' in M else 0.; out = out * (1 - kc) + kc * C3(*M.get('glow', (0, 0, 0))) * 1.9; lim = M.get('lim', 5.2); m = out.max(-1, keepdims=True); res = (out * np.minimum(1, lim / np.maximum(m, 1e-5)) * M['gain']).astype(np.float32); return (res, (1 - blue[..., 0]) * ss(0, .5, 1 - blue[..., 0])) if cover else res
+    el = 90 - (np.arange(HH) + .5) / HH * 180; u0 = (np.arange(W) + .5) / W; g = grade(s, u0, el)
+    # soft sky: for haze, for the zenith, under the horizon
+    soft = wrapblur(g, 26, 5, 120); i0 = np.argmin(abs(el - 2.)); hor = wrapblur(np.repeat(g[i0 - 6:i0].mean(0)[None], 3, 0), 26, .1, 120)[1]; b = np.clip(-el, 0, 90)[:, None, None]; sea = hor * .12 + C3(*M['dark']) * .10; clear = np.where((el > 2)[:, None, None], soft, hor); clear = np.where((el < .4)[:, None, None], hor * (1 - ss(.4, 9, b)) + sea * ss(.4, 9, b), clear).astype(np.float32); cv2.imwrite(f'{O}/{name}_clear.hdr', clear[..., ::-1])
+    n = 4 if 'small' in sys.argv else 1; nw, nh = NW // n, NH // n; ce = 64 - (np.arange(nh) + .5) / nh * 65; u = (np.arange(nw) + .5) / nw; out = np.empty((nh, nw, 4), np.uint8); B = 128; prev = []
+    for y in range(0, nh, B):
+        e = ce[y:y + B]; r = (90 - e) / 180 * h - .5; x = np.mod(u * w - .5 - turn, w).astype(np.float32); p = cv2.remap(a, np.tile(x, (len(e), 1)), np.repeat(r[:, None], nw, 1).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_WRAP)[..., ::-1].astype(np.float32); p = np.maximum(p, 1e-5) / med * .30
+        f = ss(M['clean'], M['clean'] * .35, e)[:, None, None]
+        if f.max() > 0: X = np.tile((u * W - .5).astype(np.float32), (len(e), 1)); Y = np.repeat(((90 - np.maximum(e, 1.2)) / 180 * HH - .5)[:, None], nw, 1).astype(np.float32); q = cv2.remap(wrapblur(s, 9, .8, 60), X, Y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); p = p * (1 - f) + q * f      # smoke and towers at the horizon of the photograph
+        c = grade(p, u, e, bool(M.get('stars'))); al = np.ones((len(e), nw), np.float32) * ss(-1., .15, e)[:, None]
+        if M.get('stars'):   # alpha 0.5 = open sky, 1 = cloud; the soft sky behind it adds the rest, so the sum is the picture
+            c, cv_ = c; low = (1 - ss(6, 16, e))[:, None]; al = al * (.5 + .5 * np.maximum(cv_, low)); X = np.tile((u * W - .5).astype(np.float32), (len(e), 1)); Y = np.repeat(((90 - e) / 180 * HH - .5)[:, None], nw, 1).astype(np.float32); c = np.maximum(c - cv2.remap(clear, X, Y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) * (1 - al[..., None]), 0) / np.maximum(al[..., None], 1e-3)
+        o = np.dstack([np.sqrt(np.clip(c * al[..., None] / M.get('cmax', CMAX), 0, 1)), al]); out[y:y + B] = (o[..., [2, 1, 0, 3]] * 255 + np.random.default_rng(y).uniform(0, 1, o.shape)).clip(0, 255).astype(np.uint8); prev.append(cv2.resize(c, (2048, max(1, B * 2048 // nw)), interpolation=cv2.INTER_AREA))
+    cv2.imwrite(f'{O}/{name}_clouds.png', out, [cv2.IMWRITE_PNG_COMPRESSION, 3]); v = np.concatenate(prev); cv2.imwrite(f'{H}/work/mood_{name}.jpg', tm(v)); finish(name, np.where((el > -.5)[:, None, None], g, clear), sel, M.get('mirror', (1, 1, 1)))
+if __name__ == '__main__': noon() if sys.argv[1] == 'noon' else bake(sys.argv[1])

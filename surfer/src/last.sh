@@ -1,0 +1,4 @@
+#!/bin/sh
+# last.sh: the round 5 pictures in the real scene, and a ride with the native core
+sh surfer/src/full.sh drive 0 2.5 r5face --view=-1.0,0.95,-1.1,0,0.80,-0.05 --fov=17; sh surfer/src/full.sh drive 0 2.5 r5back --view=1.1,1.0,0.9,0,0.80,0 --fov=17; sh surfer/src/full.sh auto 5 1.2,2.4 r5trim --view=2.6,0.9,1.2,0,0.6,0 --fov=36; sh surfer/src/full.sh drive 0 2.5 r5sit --view=-1.6,0.8,1.3,0,0.55,0 --fov=34; sh surfer/src/full.sh auto 41.9 0.9 r5holdout --view=3.2,0.3,1.6,0,0.9,0 --fov=44
+python tools/run.py --timeout=60 godot res://main/main.tscn --resolution 960x540 --fixed-fps 60 -- --only=world,ocean,surfer --mode=free --bot=1 --shot=8,20,30 --out=shots/surfer/_work/native 2>&1 | grep -E "ERROR|Error|at:|wrote|exit" | awk '!s[$0]++' | head -12; echo ok > surfer/src/build/last.done

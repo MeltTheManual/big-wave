@@ -1,0 +1,28 @@
+# made again by Godot
+.godot/
+__pycache__/
+# test pictures, old copies, work files
+shots/
+_old/
+_try/
+_pub/
+story_try/
+ui_try/
+/build/
+native/bin/
+audio/src/work/
+world/src/work/
+machines/src/work/
+*.blend1
+*.log
+tools/autosave.stop
+# downloaded raw material (see the release "raw-*.zip" and docs/CREDITS_*.md)
+audio/src/dl/
+world/src/dl/
+surfer/src/dl/
+surfer/src/x_mpfb/
+surfer/src/x_assets/
+ui/src/unused_fonts/
+# photos of other people, used only to compare
+docs/gauntlet/ref/
+docs/gauntlet/ref_sheet.jpg

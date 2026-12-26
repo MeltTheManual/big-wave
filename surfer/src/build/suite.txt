@@ -1,0 +1,25 @@
+RIDE drive         foot   3.0 mm  slide   0.0 cm/s (9.52 ride)  pen  0.5 cm (38.32 ride pelvis)  speed 10.2 (38.10 ride toeL)  flips []  thigh-spine 3 cm (37.68 ride)  under 0   knees -3 cm (37.57 ride)  cpu 0.53
+       
+RIDE auto          foot   9.4 mm  slide   1.5 cm/s (13.03 air)  pen  1.2 cm (42.69 air shinL)  speed 16.5 (41.60 air shinL)  flips []  thigh-spine 14 cm (14.37 ride)  under 0   knees -7 cm (14.62 ride)  cpu 0.56
+       
+TRICK spin360      foot   7.5 mm  slide  20.2 cm/s (81.17 air)  pen  0.0 cm ()  speed 14.4 (72.49 air f2R)  flips []  thigh-spine 7 cm (77.16 air)  under 0   knees -1 cm (81.26 air)  cpu 0.48
+       
+TRICK spin720      foot   3.0 mm  slide   0.0 cm/s (91.01 air)  pen  2.0 cm (94.14 air f2L)  speed 14.1 (90.69 air f2R)  flips []  thigh-spine 15 cm (94.12 air)  under 0   knees 21 cm (93.32 air)  cpu 0.48
+       
+TRICK rodeo        foot   3.0 mm  slide   0.0 cm/s (106.47 air)  pen  0.0 cm ()  speed 13.6 (98.12 air f2R)  flips []  thigh-spine 21 cm (106.09 air)  under 0   knees 39 cm (109.29 air)  cpu 0.48
+       
+TRICK tailgrab     foot   3.0 mm  slide   1.4 cm/s (124.87 air)  pen  0.0 cm ()  speed 13.7 (122.47 air f2R)  flips []  thigh-spine 24 cm (116.59 air)  under 0   knees 24 cm (123.17 air)  cpu 0.48
+       
+TRICK superman     foot   3.0 mm  slide   0.0 cm/s (137.16 air)  pen  2.5 cm (128.21 air footL)  speed 14.6 (137.26 air f2R)  flips []  thigh-spine 20 cm (137.32 air)  under 0   knees 30 cm (132.87 air)  cpu 0.48
+       128.21 air footL 0.025 | 130.77 air footL 0.022 | 133.34 air footL 0.022 | 135.91 air footL 0.025 | 138.47 air footL 0.025
+TRICK holdout      foot   3.0 mm  slide   0.0 cm/s (150.22 air)  pen  1.0 cm (154.34 air shinL)  speed 15.8 (156.02 air toeL)  flips []  thigh-spine 25 cm (152.29 ride)  under 0   knees 13 cm (149.47 ride)  cpu 0.48
+       
+TRICK kickflip     foot   3.0 mm  slide   0.0 cm/s (162.77 air)  pen  0.0 cm ()  speed  9.2 (165.07 air f2R)  flips []  thigh-spine 24 cm (166.12 air)  under 0   knees 31 cm (169.64 air)  cpu 0.48
+       
+TRICK layback      foot   3.0 mm  slide   0.0 cm/s (183.09 air)  pen  0.0 cm ()  speed  8.5 (180.42 air f2R)  flips []  thigh-spine 24 cm (174.86 air)  under 0   knees 41 cm (174.91 ride)  cpu 0.48
+       
+TRICK stalefish    foot   3.0 mm  slide   0.0 cm/s (193.22 air)  pen  0.0 cm ()  speed 15.3 (193.29 air f2R)  flips []  thigh-spine 16 cm (189.04 air)  under 0   knees 40 cm (193.32 air)  cpu 0.48
+       
+TRICK method       foot   3.0 mm  slide   0.0 cm/s (206.41 air)  pen  0.0 cm ()  speed 13.9 (208.66 air f2L)  flips []  thigh-spine 24 cm (207.44 air)  under 0   knees 30 cm (202.12 air)  cpu 0.48
+       
+[run.py] waited 18 s, ran 12 s, exit 0

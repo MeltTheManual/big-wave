@@ -1,0 +1,17 @@
+// Single drops of the breaking waves. Every drop has its own size, drag and path: small ones stop fast and go with the wind, large ones fly on in a curve.
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
+#include "res://fx/shaders/spray.gdshaderinc"
+#include "res://fx/shaders/drop_common.gdshaderinc"
+#include "res://fx/shaders/wave_common.gdshaderinc"
+#include "res://fx/shaders/wave_flight.gdshaderinc"
+uniform int per_wave = 6000;
+void vertex(){ vec2 q=VERTEX.xy; VERTEX=vec3(0.0,-5000.0,0.0); v_d=vec4(0.0); vec3 cam=CAMERA_POSITION_WORLD; float hv=VIEWPORT_SIZE.y,py=abs(PROJECTION_MATRIX[1][1]); int sl=INSTANCE_ID/per_wave,i=sl==0?INSTANCE_ID:per_wave*34/100+(INSTANCE_ID-per_wave)*85/100;   /* the second wave is far away: it gets only a quarter, in the wide bands */ vec3 p,v; float al=0.0,seed,t=0.0,hs;
+	if(i<per_wave*70/100){ // the crest: a row of fine drops that tears off, thick in the gusts, with holes between
+		vec4 A=waveA(waveSlot(sl)),B=waveB(waveSlot(sl)); if(A.y>3.0&&tube_in<0.99){ float len=i<per_wave*24/100?16.0:i<per_wave*46/100?46.0:i<per_wave*62/100?160.0:560.0,cx=cam.x-VIEW_MATRIX[0][2]*len*0.36,n=float(i); vec3 h=hash32(vec2(n,B.y*3.7+0.5)); float T=mix(0.16,1.25,h.x*h.x*h.x),cy=fx_time/T+h.y*17.0,c=floor(cy),a=(cy-c)*T; vec3 r=hash32(vec2(n+0.31,mod(c,512.0)+B.y)),w=hash32(vec2(n*1.7+9.1,mod(c,512.0)*1.3+4.0)),g=hash32(vec2(n*0.73+3.3,mod(c,512.0)*2.1+7.0));
+			float x=len*(r.x+floor(cx/len-r.x+0.5)),d=abs(x-cx),tb=g_time.x-a; back(A,B,a); float gu=0.55*gnoise(vec2(x*0.085+B.y,tb*0.7))+0.45*gnoise(vec2(x*0.41-B.y,tb*1.6))+0.35*gnoise(vec2(x*1.7,tb*3.1+B.y)) ; if(d<len*0.5&&r.y<0.12+0.88*pow(clamp(gu*1.5+0.85,0.0,1.0),1.5)){ vec3 ph=wavePhase(x,A,B); float b=ph.x; if(b>0.23&&b<0.92&&ph.y>2.5){ float pit=smoothstep(0.42,0.60,b),dens=smoothstep(0.23,0.34,b)*(1.0-smoothstep(0.84,0.92,b))*(0.12+0.88*pow(clamp(gu*1.5+0.50+0.35*pit,0.0,1.0),1.5));
+				if(r.y<dens){ hs=w.x; float big=pow(hs,4.0),k=mix(3.6,0.55,big)*mix(0.8,1.25,g.x); vec2 dir=vec2(cos(g.y*6.2832),sin(g.y*6.2832))*sqrt(-log(max(g.z,0.01))); vec3 v0=vec3(dir.x*1.9+gu*2.0,(0.5+(1.9+1.0*pit)*min(-log(max(w.y,0.004)),4.0))*(0.6+1.0*clamp(gu+0.35,0.0,1.2))+dir.y*0.7,11.0+(w.z-0.5)*4.0); vec3 air=mix(vec3(0.6,2.2,10.5),mix(LIFT,WIND*0.5,smoothstep(0.4,1.0,a)),smoothstep(0.0,0.45,a))+vec3(gnoise(vec2(x*0.7,tb*2.0))*1.5,gnoise(vec2(x*0.9+7.0,a*2.0))*1.3,0.0);
+					p=onWave(x,crestAt(b).x+(w.z-0.5)*0.002,ph,A,tb)+vec3(0.0,-0.05,0.0)+fly(v0,a,k,9.0*mix(0.35,1.0,big),air); v=flyVel(v0,a,k,9.0*mix(0.35,1.0,big),air); t=a/T; al=smoothstep(2.5,6.0,ph.y)*(1.0-smoothstep(0.40,0.5,d/len))*(1.0-tube_in)*3.2; seed=fract(h.z+r.z); } } } } }
+	else { int n=per_wave*3/10; Shot s=shotOf(sl*n+i-per_wave*70/100,n,n*8/10,n*2/10,cam,true); if(s.on&&s.al>0.02&&(s.kind<1.5||fract(s.seed*7.0)<0.4)){ vec3 h=hash32(vec2(s.seed*917.0,s.seed*53.0+float(i%997))),w=hash32(vec2(s.seed*317.0,float(i%887))); hs=h.z; float big=pow(hs,4.0),k=mix(2.4,0.5,big); vec3 v0=s.vb+s.v*(0.25+1.05*h.x)+(w-0.5)*5.5; p=s.p+(h-0.5)*vec3(1.4,0.35,0.7)+fly(v0,s.a,k,9.0,s.air); v=flyVel(v0,s.a,k,9.0,s.air); t=s.a/s.life; al=s.al*1.8; seed=s.seed; } }
+	if(al>0.01){ float dist=length(p-cam); vec2 oq; vec4 od; vec3 ow; vec4 px_; VERTEX=dropQuad(p,v,cam,hv,py,dropSize(hs,dist,hv,py),seed,al*smoothstep(0.0,0.03,t)*(1.0-smoothstep(0.65,1.0,t))*(1.0-smoothstep(110.0,320.0,dist)),q,oq,od,ow,px_); v_px=px_; v_q=oq; v_d=od; v_w=ow; } }
+void fragment(){ vec3 c; float a; dropColor(CAMERA_POSITION_WORLD,c,a); ALBEDO=c; ALPHA=a; }

@@ -1,0 +1,2 @@
+# everything that is left, in one turn of the queue (about 70 s): glove mesh, glove paint, import, pictures of both
+cd /e/Godot/Projects/BigWave; bash machines/src/chain_k.sh glove w4; bash machines/src/chain_m.sh glove 1024; bash machines/src/chain_g.sh harvester v6 hull,deck,bow_dawn,side_dawn,stern,tunnel 1920x1080; bash machines/src/pics.sh glove w3 top,out,front,in,close,low,asleep,night,dusk 1920x1080

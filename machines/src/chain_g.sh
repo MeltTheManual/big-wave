@@ -1,0 +1,2 @@
+# pictures of a machine: chain_g.sh what tag views
+cd /e/Godot/Projects/BigWave; python machines/src/mk_import.py; python tools/run.py import 2>&1 | grep -i -E "error" | grep -i machines | head; python tools/run.py --timeout=25 godot res://machines/test_machines.tscn --resolution ${4:-1280x720} --fixed-fps 60 -- --what=$1 --tag=$2 --views=$3 2>&1 | grep -v -E "sim.gd|index .172" | grep -E "ERROR|rror|at:|VRAM|ran|E  " | cut -c1-240 | head -24
