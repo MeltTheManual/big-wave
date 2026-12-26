@@ -12,6 +12,8 @@ A surf game for Windows with calm water, very big waves and a story with fights 
 
 Windows can show "Windows protected your PC", because the program has no paid signature. If you trust this page, click **More info**, then **Run anyway**.
 
+The **first start can take a minute or more**, because the game prepares its graphics for your computer. Later starts are quick.
+
 You need Windows 10 or 11 (64-bit) and a gaming graphics card. The game was tested on one computer only, with an RTX 3060 Ti. If it is not smooth, lower the quality in Settings.
 
 ## Keys
