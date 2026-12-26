@@ -60,6 +60,10 @@ The finished game core, `core/bin/surfcore.windows.x86_64.dll`, is included. Its
 
 The downloaded raw material (sounds, skies, textures, models) is in the release as `raw-sounds.zip`, `raw-world.zip` and `raw-surfer.zip`. You need it only to make the assets again. Extract each file into the project folder.
 
+## Contribute
+
+You can send ideas and fixes as a pull request. Nobody can change `main` directly: the owner looks at each pull request and merges it. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Credits
 
 All downloaded material is CC0 or public domain. The lists are in `docs/CREDITS_*.md`, and the licences of the engine and the font are in [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
